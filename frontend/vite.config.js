@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     port: 5195,
     strictPort: true,
+    // Permite abrir la web por el túnel de ngrok (publicar-ngrok.ps1) para entrar desde fuera de la PC.
+    allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app'],
     proxy: {
       '/api': { target: 'http://localhost:8095', changeOrigin: true },
     },
