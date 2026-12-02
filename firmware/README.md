@@ -1,6 +1,7 @@
 # Firmware de la maqueta (ESP32)
 
-Conecta la maqueta con la página: el PIR de cada cubículo confirma la llegada y la tira LED muestra el color que decide el servidor.
+Conecta la maqueta con la página. La maqueta representa **un cubículo** (`NUMERO_CUBICULO`, el 1 por defecto):
+su PIR confirma la llegada y la tira RGB muestra el color que decide el servidor.
 
 ```
  PIR ──► ESP32 ──POST /api/sensores/{n}/presencia──► backend (Spring Boot)
@@ -14,19 +15,21 @@ Conecta la maqueta con la página: el PIR de cada cubículo confirma la llegada 
 
 | Pieza | Pin de la pieza | ESP32 |
 |---|---|---|
-| PIR cubículo 1 / 2 / 3 / 4 | OUT | GPIO 32 / 33 / 34 / 35 |
-| PIR (todos) | VCC · GND | 5V (VIN) · GND |
-| Tira WS2812 | DIN (con resistencia de 330 Ω) | GPIO 5 |
-| Tira WS2812 | 5V · GND | fuente de 5 V · GND común con el ESP32 |
+| PIR HC-SR501 | OUT | GPIO 27 (D27) |
+| PIR HC-SR501 | VCC · GND | 5V (VIN) · GND |
+| Tira RGB común (4 pines) | rojo · verde · azul | por transistor/MOSFET a GPIO 18 (D18) · 19 (D19) · 21 (D21) |
+| Tira RGB común | + | +12 V (o +5 V) de la fuente de la tira; GND de la fuente común con el ESP32 |
 | DFPlayer Mini | TX | GPIO 16 (RX2) |
 | DFPlayer Mini | RX (con resistencia de 1 kΩ) | GPIO 17 (TX2) |
 | DFPlayer Mini | VCC · GND · SPK1/SPK2 | 5V · GND · parlante |
 
-La tira se reparte en tramos de `LEDS_POR_CUBICULO` LEDs (8 por defecto): primero el cubículo 1, luego el 2, etc.
-Si tu maqueta tiene un solo cubículo, deja `NUM_CUBICULOS = 1` y los arreglos con un solo valor.
+La tira RGB común no se conecta directo a los pines: cada color (R, G, B) va a un transistor o MOSFET (p. ej. IRLZ44N o TIP120)
+cuya compuerta/base va al pin del ESP32. Todos sus LEDs muestran el mismo color. Al encender, la tira prueba rojo → verde → azul:
+si un color no sale, revisa ese cable o transistor; si se ve todo al revés (prendida cuando debería estar apagada), pon `INVERTIR_PWM = true`.
 
-**microSD del DFPlayer** (FAT32): carpeta `mp3/` con
+**microSD del DFPlayer** (FAT32, de 32 GB o menos): copia la carpeta [`audios/mp3/`](audios/mp3) a la raíz de la tarjeta, de modo que quede `X:\mp3\0001.mp3`.
 `0001.mp3` bienvenida individual · `0002.mp3` bienvenida de grupo · `0003.mp3` aviso «quedan 5 minutos» · `0004.mp3` despedida.
+Son voces generadas (voz de Windows en español + timbre); puedes reemplazarlas por tus propias grabaciones con el mismo nombre.
 
 ## 2. Preparar el servidor
 
@@ -42,7 +45,7 @@ Si tu maqueta tiene un solo cubículo, deja `NUM_CUBICULOS = 1` y los arreglos c
 ## 3. Cargar el firmware
 
 1. Arduino IDE → Placas: instala **esp32 by Espressif**; elige **ESP32 Dev Module**.
-2. Gestor de librerías: **ArduinoJson** (7.x), **Adafruit NeoPixel**, **DFRobotDFPlayerMini**.
+2. Gestor de librerías: **ArduinoJson** (7.x) y **DFRobotDFPlayerMini**.
 3. En `maqueta_esp32/`, copia `ejemplo_secrets.h` como `secrets.h` y completa: WiFi (2.4 GHz), `SERVIDOR` = `http://<IP>:8095`
    y `SENSOR_TOKEN` = el `sensor-token` de `application-dev.yml` (en producción, la variable `RESERVAS_SENSOR_TOKEN`).
 4. Sube el sketch y abre el Monitor Serie a **115200**. Debe decir `WiFi listo` y luego mostrar el estado de cada cubículo.
